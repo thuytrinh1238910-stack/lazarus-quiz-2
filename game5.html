@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Khu Vườn Cổ Tích Trên Mây - Lazarus Game</title>
+    <style>
+        /* --- CSS STYLES (Giao diện) --- */
+        :root {
+            --bg-color: #fce4ec; /* Hồng pastel cực nhẹ */
+            --text-color: #4a148c; /* Tím đậm cho chữ dễ đọc */
+            --accent-color: #ff80ab; /* Hồng đậm hơn cho điểm nhấn */
+            --cloud-white: #ffffff;
+            --correct-color: #66bb6a; /* Xanh lá cho đáp án đúng */
+            --incorrect-color: #ef5350; /* Đỏ cho đáp án sai */
+            
+            /* Màu riêng cho 6 ô câu hỏi (pastel nhưng phân biệt) */
+            --q1-color: #ffcdd2; /* Đỏ nhạt */
+            --q2-color: #e1bee7; /* Tím nhạt */
+            --q3-color: #bbdefb; /* Xanh dương nhạt */
+            --q4-color: #c8e6c9; /* Xanh lá nhạt */
+            --q5-color: #fff9c4; /* Vàng nhạt */
+            --q6-color: #ffe0b2; /* Cam nhạt */
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; /* Phông chữ an toàn, không lỗi font */
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+            overflow: hidden; /* Ngăn chặn scrollbar của toàn body */
+        }
+
+        /* Khung chứa game chính */
+        #game-container {
+            background: rgba(255, 255, 255, 0.6);
+            backdrop-filter: blur(10px); /* Hiệu ứng kính mờ cổ tích */
+            border-radius: 30px;
+            width: 100%;
+            max-width: 800px;
+            height: 90vh; /* Chiều cao cố định để quản lý scroll bên trong */
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            border: 4px solid var(--cloud-white);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            overflow: hidden; /* Để hiệu ứng pháo giấy không tràn ra */
+        }
+
+        /* Tiêu đề game */
+        header {
+            text-align: center;
+            padding: 20px 10px;
+            background: rgba(255, 255, 255, 0.8);
+            border-bottom: 2px solid var(--bg-color);
+            border-radius: 26px 26px 0 0;
+            flex-shrink: 0; /* Không cho header bị co lại */
+        }
+
+        header h1 {
+            font-size: 1.8rem;
+            color: #ad1457;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.1);
+        }
+
+        header p {
+            font-size: 1rem;
+            opacity: 0.8;
+            margin-top: 5px;
+        }
+
+        /* Vùng nội dung chính (Slide) - NƠI CÓ THỂ CUỘN */
+        .main-content {
+            flex-grow: 1; /* Chiếm tối đa không gian còn lại */
+            overflow-y: auto; /* TỰ ĐỘNG HIỆN SCROLLBAR KHI NỘI DUNG DÀI */
+            padding: 30px;
+            scroll-behavior: smooth; /* Cuộn mượt mà */
+        }
+
+        /* Định dạng scrollbar cho đẹp */
+        .main-content::-webkit-scrollbar {
+            width: 8px;
+        }
+        .main-content::-webkit-scrollbar-track {
+            background: rgba(0,0,0,0.05);
+            border-radius: 10px;
+        }
+        .main-content::-webkit-scrollbar-thumb {
+            background: var(--accent-color);
+            border-radius: 10px;
+        }
+
+        /* Slide */
+        .slide {
+            display: none; /* Ẩn mặc định */
+            width: 100%;
+        }
+
+        .slide.active {
+            display: block; /* Hiện slide tích cực */
+            animation: fadeIn 0.5s;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        /* --- SLIDE 1: MENU CHỌN CÂU HỎI --- */
+        #menu-slide .question-grid {
+            display: grid;
+            /* YÊU CẦU: 3 số ở trên, 3 số ở dưới -> chia làm 3 cột bằng nhau */
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+            padding: 10px 0;
+        }
+
+        .question-node {
+            background-color: var(--cloud-white);
+            border-radius: 20px;
+            height: 150px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 4rem;
+            font-weight: bold;
+            color: rgba(0,0,0,0.3); /* Màu số mặc định ẩn nhẹ */
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative; /* Để đặt dấu tích xanh */
+            box-shadow: 0 5px 15px rgba(0,0,0,0.05);
+            border: 2px solid transparent;
+        }
+
+        .question-node:hover {
+            transform: translateY(-5px) scale(1.03);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+        }
+
+        /* Định nghĩa màu riêng cho từng ô từ CSS Variables */
+        .question-node[data-q="1"] { background-color: var(--q1-color); }
+        .question-node[data-q="2"] { background-color: var(--q2-color); }
+        .question-node[data-q="3"] { background-color: var(--q3-color); }
+        .question-node[data-q="4"] { background-color: var(--q4-color); }
+        .question-node[data-q="5"] { background-color: var(--q5-color); }
+        .question-node[data-q="6"] { background-color: var(--q6-color); }
+
+        /* Dấu tích xanh khi đã trả lời */
+        .question-node.answered::after {
+            content: '✓'; /* Biểu tượng dấu tích */
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(102, 187, 106, 0.9); /* Màu xanh lá trong suốt */
+            color: white;
+            border-radius: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 6rem;
+            font-weight: bold;
+            animation: popIn 0.4s ease-out;
+            z-index: 2;
+        }
+        
+        @keyframes popIn {
+            0% { transform: scale(0); opacity: 0; }
+            80% { transform: scale(1.1); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        /* --- SLIDE 2: NỘI DUNG CÂU HỎI --- */
+        #quiz-slide .quiz-header {
+            display: flex;
+            align-items: center;
+            margin-bottom: 25px;
+            padding-bottom: 15px;
+            border-bottom: 2px dashed var(--accent-color);
+        }
+
+        #quiz-slide .question-number-icon {
+            width: 60px;
+            height: 60px;
+            border-radius: 15px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 2rem;
+            font-weight: bold;
+            margin-right: 20px;
+            color: var(--text-color);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+
+        #quiz-slide #question-text {
+            font-size: 1.2rem;
+            font-weight: 600;
+            line-height: 1.5;
+            flex: 1;
+        }
+
+        /* Khu vực chứa đáp án */
+        .options-container {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+
+        .option-btn {
+            background-color: var(--cloud-white);
+            border: 2px solid #e1bee7;
+            border-radius: 15px;
+            padding: 18px 25px;
+            font-size: 1.05rem;
+            text-align: left;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            color: var(--text-color);
+        }
+
+        .option-btn:hover:not(:disabled) {
+            background-color: #f3e5f5;
+            border-color: var(--accent-color);
+            transform: translateX(5px);
+        }
+
+        .option-btn .option-prefix {
+            font-weight: bold;
+            margin-right: 15px;
+            font-size: 1.2rem;
+            color: var(--accent-color);
+        }
+
+        /* Trạng thái đáp án đúng/sai khi click */
+        .option-btn.correct {
+            background-color: var(--correct-color) !important;
+            color: white !important;
+            border-color: #43a047 !important;
+        }
+        
+        .option-btn.incorrect {
+            background-color: var(--incorrect-color) !important;
+            color: white !important;
+            border-color: #e53935 !important;
+        }
+
+        .option-btn:disabled {
+            cursor: not-allowed;
+            opacity: 0.8;
+        }
+
+        /* Khu vực giải thích (ẩn mặc định) */
+        #explanation-box {
+            display: none;
+            background-color: rgba(255, 255, 255, 0.9);
+            border-radius: 15px;
+            padding: 20px;
+            border-left: 5px solid var(--accent-color);
+            margin-bottom: 80px; /* Tạo khoảng trống cho nút "Quay lại" cố định */
+            animation: slideUp 0.5s ease;
+        }
+
+        #explanation-box.active {
+            display: block;
+        }
+
+        #explanation-box h3 {
+            color: #ad1457;
+            margin-bottom: 10px;
+            font-size: 1.1rem;
+        }
+
+        #explanation-text {
+            font-size: 1rem;
+            line-height: 1.6;
+            color: #333;
+        }
+
+        @keyframes slideUp {
+            from { transform: translateY(20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        /* Nút "Quay lại" cố định ở góc dưới */
+        #back-btn {
+            display: none; /* Chỉ hiện khi đã trả lời */
+            position: absolute;
+            bottom: 25px;
+            right: 25px;
+            background-color: var(--accent-color);
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 30px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(255, 128, 171, 0.4);
+            transition: all 0.2s ease;
+            z-index: 10;
+        }
+
+        #back-btn:hover {
+            background-color: #f48fb1;
+            transform: scale(1.05);
+        }
+
+        /* --- SLIDE 3: TRANG KẾT THÚC CẢM ƠN --- */
+        #final-slide {
+            text-align: center;
+            padding-top: 50px;
+            display: none; /* Ẩn mặc định */
+        }
+
+        #final-slide.active {
+            display: block;
+            animation: fadeIn 0.8s ease-in;
+        }
+
+        .final-icon {
+            font-size: 6rem;
+            margin-bottom: 20px;
+            animation: bounce 2s infinite;
+        }
+
+        .final-title {
+            font-size: 2.5rem;
+            color: #ad1457;
+            margin-bottom: 15px;
+            text-shadow: 2px 2px 5px rgba(0,0,0,0.1);
+        }
+
+        .final-message {
+            font-size: 1.2rem;
+            color: var(--text-color);
+            line-height: 1.6;
+            padding: 0 20px;
+        }
+
+        @keyframes bounce {
+            0%, 20%, 50%, 80%, 100% { transform: translateY(0); }
+            40% { transform: translateY(-20px); }
+            60% { transform: translateY(-10px); }
+        }
+
+        /* --- CÁC HIỆU ỨNG TRUNG TÂM (Hiện rồi tắt) --- */
+        
+        /* Lớp phủ mờ nền khi hiện hiệu ứng */
+        #overlay {
+            display: none;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.2);
+            z-index: 98;
+            border-radius: 30px;
+        }
+
+        /* Vùng chứa icon trung tâm */
+        #feedback-animation {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            z-index: 99;
+            text-align: center;
+            transition: transform 0.3s ease;
+        }
+
+        #feedback-animation.active {
+            display: block;
+            transform: translate(-50%, -50%) scale(1);
+        }
+
+        .feedback-icon {
+            font-size: 10rem;
+            filter: drop-shadow(0 5px 10px rgba(0,0,0,0.2));
+        }
+
+        /* Hiệu ứng pháo giấy (Canvas) */
+        #confetti-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none; /* Không cản trở click */
+            z-index: 97;
+            border-radius: 30px;
+        }
+
+        /* Responsive cho màn hình nhỏ */
+        @media (max-width: 600px) {
+            #game-container { height: 95vh; padding: 10px; }
+            header h1 { font-size: 1.4rem; }
+            .main-content { padding: 15px; }
+            #menu-slide .question-grid { gap: 10px; } /* Thu nhỏ gap để 3 cột vừa khít mobile */
+            .question-node { height: 90px; font-size: 2rem; }
+            .question-node.answered::after { font-size: 3.5rem; }
+            #quiz-slide .quiz-header { flex-direction: column; text-align: center; }
+            #quiz-slide .question-number-icon { margin-right: 0; margin-bottom: 10px; }
+            .option-btn { padding: 12px 15px; font-size: 0.95rem; }
+            .final-title { font-size: 2rem; }
+            .final-icon { font-size: 4.5rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        
+        <div id="overlay"></div>
+        <div id="feedback-animation">
+            <div class="feedback-icon" id="feedback-icon-content"></div>
+        </div>
+        <canvas id="confetti-canvas"></canvas>
+
+        <header>
+            <h1>Khu Vườn Nhận Thức</h1>
+            <p>Khám phá lý thuyết của Richard Lazarus trên những đám mây</p>
+        </header>
+
+        <div class="main-content">
+            
+            <div id="menu-slide" class="slide active">
+                <div class="question-grid">
+                    <div class="question-node" data-q="1" onclick="openQuestion(1)">1</div>
+                    <div class="question-node" data-q="2" onclick="openQuestion(2)">2</div>
+                    <div class="question-node" data-q="3" onclick="openQuestion(3)">3</div>
+                    <div class="question-node" data-q="4" onclick="openQuestion(4)">4</div>
+                    <div class="question-node" data-q="5" onclick="openQuestion(5)">5</div>
+                    <div class="question-node" data-q="6" onclick="openQuestion(6)">6</div>
+                </div>
+            </div>
+
+            <div id="quiz-slide" class="slide">
+                <div class="quiz-header">
+                    <div class="question-number-icon" id="quiz-q-number"></div>
+                    <p id="question-text"></p>
+                </div>
+
+                <div class="options-container" id="options-container">
+                    </div>
+
+                <div id="explanation-box">
+                    <h3>Giải thích:</h3>
+                    <p id="explanation-text"></p>
+                </div>
+            </div>
+
+            <div id="final-slide" class="slide">
+                <div class="final-icon">🌸✨</div>
+                <h2 class="final-title">Tuyệt Vời!</h2>
+                <p class="final-message">Bạn đã vượt qua toàn bộ thử thách.<br>Cảm ơn mọi người đã tham gia khám phá Khu Vườn Nhận Thức nhé!</p>
+            </div>
+
+        </div> 
+        <button id="back-btn" onclick="backToMenu()">← Quay lại khu vườn</button>
+    </div>
+
+    <script>
+        // --- DATA: Dữ liệu 6 câu hỏi ---
+        const questionsData = {
+            1: {
+                question: "Theo lý thuyết đánh giá nhận thức của Richard Lazarus, cảm xúc của con người bắt nguồn từ đâu?",
+                options: [
+                    "Trực tiếp từ các sự kiện và tác nhân kích thích.",
+                    "Từ những thay đổi sinh lý tự động của cơ thể.",
+                    "Từ sự diễn giải và đánh giá nhận thức về ý nghĩa sự kiện.",
+                    "Từ những phản xạ vô điều kiện."
+                ],
+                answer: 2, // Chỉ số index của mảng options (C là index 2)
+                explanation: "Cốt lõi của lý thuyết Lazarus là cảm xúc không tự sinh ra từ sự kiện khách quan, mà từ cách chúng ta đánh giá sự kiện đó."
+            },
+            2: {
+                question: "Lazarus lập luận thế nào về mối quan hệ giữa suy nghĩ và cảm xúc?",
+                options: [
+                    "Cảm xúc luôn xuất hiện trước.",
+                    "Suy nghĩ là điều kiện tiên quyết của cảm xúc.",
+                    "Chúng là hai quá trình độc lập.",
+                    "Cảm xúc là phản ứng thụ động."
+                ],
+                answer: 1, // B
+                explanation: "Ông lập luận rằng nhận thức và sự đánh giá là điều kiện bắt buộc phải có để khởi phát bất kỳ cảm xúc nào."
+            },
+            3: {
+                question: "Mục đích chính của 'đánh giá sơ cấp' là gì?",
+                options: [
+                    "Xác định kỹ năng ứng phó.",
+                    "Kiểm soát nhịp tim.",
+                    "Xác định sự kiện có quan trọng/tác động đến lợi ích không.",
+                    "Thay đổi góc nhìn tiêu cực."
+                ],
+                answer: 2, // C
+                explanation: "Đánh giá sơ cấp trả lời cho câu hỏi: Chuyện này có ảnh hưởng gì đến tôi không?"
+            },
+            4: {
+                question: "Câu hỏi trung tâm của 'đánh giá thứ cấp' là gì?",
+                options: [
+                    "Tại sao họ làm vậy?",
+                    "Đây có phải đe dọa không?",
+                    "Tôi có đủ nguồn lực để đối phó không?",
+                    "Làm sao để quên nó?"
+                ],
+                answer: 2, // C
+                explanation: "Đánh giá thứ cấp phân tích khả năng xử lý hoặc vượt qua tình huống của cá nhân."
+            },
+            5: {
+                question: "Tại sao hai người nhận cùng lời phê bình nhưng cảm xúc khác nhau?",
+                options: [
+                    "Do sự đánh giá nhận thức khác nhau.",
+                    "Do cấu trúc não bộ khác nhau.",
+                    "Do một người không hiểu ý.",
+                    "Do lời phê bình tự thân nó khác."
+                ],
+                answer: 0, // A
+                explanation: "Sự khác biệt đến từ lăng kính chủ quan: Một người coi là thử thách, một người coi là đe dọa."
+            },
+            6: {
+                question: "Điểm mấu chốt gây tranh luận giữa Richard Lazarus và Robert Zajonc là gì?",
+                options: [
+                    "Cảm xúc có phải là một hiện tượng sinh học hay không.",
+                    "Nhận thức hay Cảm xúc cái nào xảy ra trước.",
+                    "Cảm xúc có thể thay đổi được bằng hành vi hay không.",
+                    "Vị trí của hạch hạnh nhân trong não bộ."
+                ],
+                answer: 1, // B
+                explanation: "Lazarus cho rằng nhận thức phải có trước để 'định hướng' cảm xúc, trong khi Zajonc cho rằng cảm xúc có thể xảy ra độc lập và nhanh hơn."
+            }
+        };
+
+        // --- STATE: Quản lý trạng thái game ---
+        let currentQuestionId = null;
+        let answeredQuestions = new Set(); // Lưu trữ các ID câu hỏi đã trả lời
+
+        // --- DOM ELEMENTS: Các phần tử giao diện ---
+        const menuSlide = document.getElementById('menu-slide');
+        const quizSlide = document.getElementById('quiz-slide');
+        const finalSlide = document.getElementById('final-slide');
+        const mainContent = document.querySelector('.main-content');
+        const backBtn = document.getElementById('back-btn');
+        const overlay = document.getElementById('overlay');
+        const feedbackAnim = document.getElementById('feedback-animation');
+        const feedbackIcon = document.getElementById('feedback-icon-content');
+        const canvas = document.getElementById('confetti-canvas');
+        const ctx = canvas.getContext('2d');
+
+        // Khởi tạo Canvas pháo giấy
+        let confetti = [];
+        canvas.width = document.getElementById('game-container').offsetWidth;
+        canvas.height = document.getElementById('game-container').offsetHeight;
+
+        // --- FUNCTIONS: Xử lý logic ---
+
+        // 1. Mở một câu hỏi từ Menu
+        function openQuestion(qId) {
+            currentQuestionId = qId;
+            const data = questionsData[qId];
+
+            // Chuyển Slide
+            menuSlide.classList.remove('active');
+            quizSlide.classList.add('active');
+            
+            // Reset cuộn lên đầu trang cho nội dung mới
+            mainContent.scrollTop = 0;
+
+            // Cập nhật nội dung câu hỏi
+            const qNumIcon = document.getElementById('quiz-q-number');
+            qNumIcon.innerText = qId;
+            // Lấy màu nền của ô menu áp dụng cho ô số ở slide quiz
+            const menuNode = document.querySelector(`.question-node[data-q="${qId}"]`);
+            qNumIcon.style.backgroundColor = getComputedStyle(menuNode).backgroundColor;
+
+            document.getElementById('question-text').innerText = data.question;
+
+            // Tạo các nút đáp án
+            const optionsContainer = document.getElementById('options-container');
+            optionsContainer.innerHTML = ''; // Xóa cũ
+            
+            const prefixes = ['A', 'B', 'C', 'D'];
+            data.options.forEach((option, index) => {
+                const button = document.createElement('button');
+                button.className = 'option-btn';
+                button.innerHTML = `<span class="option-prefix">${prefixes[index]}.</span> ${option}`;
+                button.onclick = () => selectAnswer(index);
+                optionsContainer.appendChild(button);
+            });
+
+            // Ẩn giải thích và nút quay lại (để trả lời xong mới hiện)
+            document.getElementById('explanation-box').classList.remove('active');
+            backBtn.style.display = 'none';
+        }
+
+        // 2. Xử lý khi người dùng chọn đáp án
+        function selectAnswer(selectedIndex) {
+            const data = questionsData[currentQuestionId];
+            const buttons = document.querySelectorAll('.option-btn');
+
+            // Khóa tất cả các nút
+            buttons.forEach(btn => btn.disabled = true);
+
+            // Đánh dấu câu hỏi đã trả lời
+            answeredQuestions.add(currentQuestionId);
+            // Cập nhật dấu tích ở màn hình chính
+            document.querySelector(`.question-node[data-q="${currentQuestionId}"]`).classList.add('answered');
+
+            if (selectedIndex === data.answer) {
+                // ĐÚNG
+                buttons[selectedIndex].classList.add('correct');
+                showFeedback('🎉'); // Hiện pháo giấy và icon chúc mừng trung tâm
+            } else {
+                // SAI
+                buttons[selectedIndex].classList.add('incorrect');
+                buttons[data.answer].classList.add('correct'); // Hiện đáp án đúng
+                showFeedback('😥'); // Hiện icon buồn trung tâm
+            }
+
+            // Hiện giải thích (CHỈ HIỆN CHỮ)
+            document.getElementById('explanation-text').innerText = data.explanation;
+            document.getElementById('explanation-box').classList.add('active');
+
+            // Hiện nút quay lại
+            backBtn.style.display = 'block';
+        }
+
+        // 3. Hiển thị hiệu ứng phản hồi trung tâm (Hiện -> Chờ 2s -> Tắt)
+        function showFeedback(icon) {
+            feedbackIcon.innerText = icon;
+            
+            // Hiện lớp phủ và icon
+            overlay.style.display = 'block';
+            feedbackAnim.classList.add('active');
+
+            if (icon === '🎉') {
+                startConfetti(); // Bắn pháo giấy nếu đúng
+            }
+
+            // Thiết lập hẹn giờ tự tắt sau 2 giây (2000ms)
+            setTimeout(() => {
+                overlay.style.display = 'none';
+                feedbackAnim.classList.remove('active');
+                stopConfetti();
+            }, 2000);
+        }
+
+        // 4. Quay lại Menu chính HOẶC Chuyển sang Trang Cuối
+        function backToMenu() {
+            quizSlide.classList.remove('active');
+            backBtn.style.display = 'none'; // Ẩn luôn nút quay lại
+            
+            // KIỂM TRA ĐÃ TRẢ LỜI ĐỦ 6 CÂU CHƯA
+            if (answeredQuestions.size === Object.keys(questionsData).length) {
+                // Nếu đủ, hiện trang cảm ơn
+                finalSlide.classList.add('active');
+                
+                // Bắn pháo giấy ăn mừng trong 5 giây!
+                startConfetti();
+                setTimeout(() => {
+                    stopConfetti();
+                }, 5000);
+                
+            } else {
+                // Nếu chưa đủ, quay lại menu chính
+                menuSlide.classList.add('active');
+            }
+            
+            // Reset cuộn màn hình chính
+            mainContent.scrollTop = 0;
+            currentQuestionId = null;
+        }
+
+        // --- CANVASS CONFETTI (Hiệu ứng pháo giấy) ---
+        class ConfettiParticle {
+            constructor() {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * canvas.height - canvas.height;
+                this.size = Math.random() * 10 + 5;
+                this.color = `hsl(${Math.random() * 360}, 100%, 70%)`; // Màu pastel ngẫu nhiên
+                this.speedY = Math.random() * 3 + 2;
+                this.speedX = Math.random() * 2 - 1;
+                this.rotation = Math.random() * 360;
+                this.rotationSpeed = Math.random() * 10 - 5;
+            }
+            update() {
+                this.y += this.speedY;
+                this.x += this.speedX;
+                this.rotation += this.rotationSpeed;
+                if (this.y > canvas.height) {
+                    // Reset lên đỉnh nếu muốn pháo rơi liên tục
+                    this.y = -20;
+                    this.x = Math.random() * canvas.width;
+                }
+            }
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.rotation * Math.PI / 180);
+                ctx.fillStyle = this.color;
+                ctx.fillRect(-this.size / 2, -this.size / 2, this.size, this.size);
+                ctx.restore();
+            }
+        }
+
+        let confettiAnimationId = null;
+
+        function startConfetti() {
+            // Nếu đang chạy rồi thì không cần tạo thêm
+            if (confettiAnimationId) return; 
+            
+            confetti = [];
+            for (let i = 0; i < 100; i++) {
+                confetti.push(new ConfettiParticle());
+            }
+            animateConfetti();
+        }
+
+        function animateConfetti() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            confetti.forEach(p => {
+                p.update();
+                p.draw();
+            });
+            confettiAnimationId = requestAnimationFrame(animateConfetti);
+        }
+
+        function stopConfetti() {
+            if (confettiAnimationId) {
+                cancelAnimationFrame(confettiAnimationId);
+                confettiAnimationId = null;
+            }
+            ctx.clearRect(0, 0, canvas.width, canvas.height); // Xóa sạch canvas
+            confetti = [];
+        }
+
+        // Xử lý khi thay đổi kích thước cửa sổ để canvas không bị lệch
+        window.addEventListener('resize', () => {
+            const container = document.getElementById('game-container');
+            if(container) {
+                canvas.width = container.offsetWidth;
+                canvas.height = container.offsetHeight;
+            }
+        });
+
+    </script>
+</body>
+</html>
